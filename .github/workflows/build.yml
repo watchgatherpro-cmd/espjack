@@ -18,8 +18,10 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install PlatformIO
-        run: pip install --upgrade platformio
+      - name: Install PlatformIO and esptool
+        run: |
+          pip install --upgrade platformio
+          pip install esptool
 
       - name: Install dependencies
         run: pio pkg install
@@ -27,8 +29,23 @@ jobs:
       - name: Build firmware
         run: pio run
 
-      - name: Upload firmware artifact
+      - name: Find boot_app0.bin path
+        id: find_boot_app0
+        run: |
+          BOOT_APP0=$(find ~/.platformio/packages/framework-arduinoespressif32 -name "boot_app0.bin" | head -n 1)
+          echo "boot_app0_path=$BOOT_APP0" >> $GITHUB_OUTPUT
+          echo "Found boot_app0.bin at: $BOOT_APP0"
+
+      - name: Merge firmware into single image
+        run: |
+          python -m esptool --chip esp32s3 merge_bin -o merged.bin \
+            0x0 .pio/build/esp32s3/bootloader.bin \
+            0x8000 .pio/build/esp32s3/partitions.bin \
+            0xe000 ${{ steps.find_boot_app0.outputs.boot_app0_path }} \
+            0x10000 .pio/build/esp32s3/firmware.bin
+
+      - name: Upload merged firmware artifact
         uses: actions/upload-artifact@v4
         with:
-          name: espjack-firmware
-          path: .pio/build/esp32s3/firmware.bin
+          name: espjack-merged-firmware
+          path: merged.bin
