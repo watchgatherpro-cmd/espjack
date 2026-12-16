@@ -61,6 +61,28 @@ namespace {
         int nameEnd = p;                                          // points at the 0 byte
         uint16_t qtype = (f[nameEnd + 1] << 8) | f[nameEnd + 2];
         if (qtype != 1) return false;                             // only A records
+
+        // --- PRINT QUERIED DOMAIN ---
+        {
+            char qname[256];
+            int qpos = 0;
+            int idx = dns + 12;
+            while (idx < nameEnd && qpos < 254) {
+                int labellen = f[idx];
+                if (labellen == 0) break;
+                if (idx + 1 + labellen > nameEnd) break;
+                for (int j = 1; j <= labellen; ++j) {
+                    qname[qpos++] = (char)f[idx + j];
+                }
+                qname[qpos++] = '.';
+                idx += 1 + labellen;
+            }
+            if (qpos > 0 && qname[qpos - 1] == '.') qpos--;
+            qname[qpos] = '\0';
+            Serial.printf("[DNS] Query: %s\n", qname);
+        }
+        // --- END PRINT ---
+
         int questionEnd = nameEnd + 5;
         if (questionEnd + 16 > (int)sizeof(g_dnsScratch)) return false;
 
